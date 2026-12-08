@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/raslan/swapyard/compare/v1.8.0...v1.9.0) (2026-12-08)
+
+
+### Features
+
+* add multi-file model support for Qwen4 ([4f98687](https://github.com/raslan/swapyard/commit/4f9868700ff3ca72adface26592c9cde05e7d0d5))
+
 ## [1.8.0](https://github.com/raslan/swapyard/compare/v1.7.0...v1.8.0) (2026-09-05)
 
 
