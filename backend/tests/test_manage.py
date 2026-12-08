@@ -15,6 +15,14 @@ from app.services.manage import (
 )
 
 
+def _revision(*files: tuple[str, int]) -> SimpleNamespace:
+    root = Path("/snapshot")
+    return SimpleNamespace(
+        snapshot_path=root,
+        files=[SimpleNamespace(file_name=n, file_path=root / n, size_on_disk=s) for n, s in files],
+    )
+
+
 @pytest.fixture
 def seeded_cache(tmp_path: Path) -> Path:
     """Populate a real HF cache dir using huggingface_hub's own download,
@@ -84,12 +92,10 @@ def test_list_managed_models_multiple_gguf_files_union_and_sorted(
 def test_gguf_files_excludes_mmproj_and_mmproj_files_only_mmproj():
     repo = SimpleNamespace(
         revisions=[
-            SimpleNamespace(
-                files=[
-                    SimpleNamespace(file_name="qwen3.5-0.8b-Q4_K_M.gguf", size_on_disk=100),
-                    SimpleNamespace(file_name="mmproj-qwen3.5-0.8b-f16.gguf", size_on_disk=20),
-                    SimpleNamespace(file_name="config.json", size_on_disk=1),
-                ]
+            _revision(
+                ("qwen3.5-0.8b-Q4_K_M.gguf", 100),
+                ("mmproj-qwen3.5-0.8b-f16.gguf", 20),
+                ("config.json", 1),
             )
         ]
     )
@@ -101,10 +107,7 @@ def test_gguf_files_excludes_mmproj_and_mmproj_files_only_mmproj():
 
 def test_cached_gguf_sizes_dedupes_across_revisions_taking_largest():
     repo = SimpleNamespace(
-        revisions=[
-            SimpleNamespace(files=[SimpleNamespace(file_name="m-Q4_K_M.gguf", size_on_disk=50)]),
-            SimpleNamespace(files=[SimpleNamespace(file_name="m-Q4_K_M.gguf", size_on_disk=80)]),
-        ]
+        revisions=[_revision(("m-Q4_K_M.gguf", 50)), _revision(("m-Q4_K_M.gguf", 80))]
     )
     assert _cached_gguf_sizes(repo) == {"m-Q4_K_M.gguf": 80}
 

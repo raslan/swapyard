@@ -50,6 +50,7 @@ class ModelFileResponse(BaseModel):
     size: int
     category: str
     is_xet: bool = False
+    is_engram: bool = False
 
 
 class SamplerRecommendationResponse(BaseModel):
@@ -107,6 +108,7 @@ class CreateModelEntryRequest(BaseModel):
     reasoning_budget: int | None = None
     reasoning_budget_message: str | None = None
     mmproj_filename: str | None = None
+    engram: bool = False
 
 
 class ConfigApplyResponse(BaseModel):

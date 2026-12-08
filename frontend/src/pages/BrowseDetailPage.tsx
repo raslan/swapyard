@@ -75,10 +75,11 @@ export function BrowseDetailPage() {
     await start(repoId, file.name, file.isXet);
   };
 
-  const handleDownload = async (file: ModelFile) => {
+  const handleDownload = async (files: ModelFile[]) => {
     try {
       setDownloadError(null);
-      await startFile(file);
+      for (const f of files) await startFile(f);
+      const isWeights = files.some((f) => f.category === "gguf");
 
       // Vision models need their mmproj alongside the weights - llama-server's
       // `-hf` auto-fetches it on load if missing, but that means the model's
@@ -86,9 +87,9 @@ export function BrowseDetailPage() {
       // straight to inference. Only one mmproj is ever needed (independent of
       // which weight quant was picked), so bundle it in here instead.
       const missingMmproj = mmprojFiles.filter((f) => fileStatus(f) === "none");
-      if (file.category === "gguf" && missingMmproj.length === 1) {
+      if (isWeights && missingMmproj.length === 1) {
         await startFile(missingMmproj[0]);
-      } else if (file.category === "gguf" && missingMmproj.length > 1) {
+      } else if (isWeights && missingMmproj.length > 1) {
         setSelectedMmproj(missingMmproj[0].name);
         setMmprojChoices(missingMmproj);
         return;
@@ -254,7 +255,7 @@ export function BrowseDetailPage() {
                       key={file.name}
                       file={file}
                       status={fileStatus(file)}
-                      onDownload={() => handleDownload(file)}
+                      onDownload={() => handleDownload([file])}
                     />
                   ))}
                 </div>

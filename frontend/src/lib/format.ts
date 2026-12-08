@@ -1,3 +1,5 @@
+import { shardKey } from "./shards";
+
 export function formatSize(bytes: number): string {
   if (!bytes) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -46,7 +48,8 @@ export function formatParamCount(n: number): string {
 }
 
 export function formatQuantLabel(filename: string): string {
-  const stem = filename.replace(/\.gguf$/, "");
+  const basename = filename.slice(filename.lastIndexOf("/") + 1);
+  const stem = shardKey(basename).replace(/\.gguf$/, "");
   const lastDot = stem.lastIndexOf(".");
   const lastDash = stem.lastIndexOf("-");
   const lastSeparator = Math.max(lastDot, lastDash);

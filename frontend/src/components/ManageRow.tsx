@@ -20,6 +20,7 @@ import { CreateConfigEntryDialog } from "@/components/CreateConfigEntryDialog";
 import { ManagedFilesDialog } from "@/components/ManagedFilesDialog";
 import { CountIcon, SizeIcon, Stat } from "@/components/SpecStat";
 import { formatEta, formatSize, formatSpeed, formatQuantLabel, formatRelativeTime } from "@/lib/format";
+import { groupShards } from "@/lib/shards";
 import type { DownloadState } from "@/types/download";
 import type { ManagedModel } from "@/types/model";
 
@@ -37,7 +38,9 @@ export function ManageRow({
   const hasConfigEntries = model.configEntries.length > 0;
   // Per-quant delete only makes sense when there's more than one quant - with a
   // single file, the whole-repo Delete button above already does the same thing.
-  const canDeletePerFile = model.ggufFiles.length > 1;
+  // A split GGUF is one quant; its first part stands for the set.
+  const quants = groupShards(model.ggufFiles).map((parts) => parts[0]);
+  const canDeletePerFile = quants.length > 1;
   const slashIndex = model.repoId.indexOf("/");
   const author = slashIndex === -1 ? null : model.repoId.slice(0, slashIndex);
   const name = slashIndex === -1 ? model.repoId : model.repoId.slice(slashIndex + 1);
@@ -130,7 +133,7 @@ export function ManageRow({
         </div>
         {model.ggufFiles.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 justify-end">
-            {model.ggufFiles.map((file) => (
+            {quants.map((file) => (
               <span key={file} className="badge badge-quant gap-1">
                 {formatQuantLabel(file)}
                 {canDeletePerFile && (
@@ -154,7 +157,8 @@ export function ManageRow({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this quant?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes <span className="font-mono">{pendingDeleteFile}</span> from disk.
+              This permanently removes <span className="font-mono">{pendingDeleteFile}</span> (and any
+              other parts of it) from disk.
               The model's other downloaded quants are left untouched.
             </AlertDialogDescription>
           </AlertDialogHeader>

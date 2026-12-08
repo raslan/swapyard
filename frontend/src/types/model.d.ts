@@ -23,6 +23,7 @@ export interface ModelFile {
   size: number;
   category: "gguf" | "mmproj" | "other";
   isXet: boolean;
+  isEngram?: boolean;
 }
 
 export interface ModelDetail {

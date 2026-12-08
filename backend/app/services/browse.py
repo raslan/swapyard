@@ -51,6 +51,18 @@ class ModelFile:
     size: int
     category: str
     is_xet: bool = False
+    is_engram: bool = False
+
+
+def _engram_sizes(siblings) -> set[int]:  # noqa: ANN001 - RepoSibling list
+    """Sizes of a repo's standalone engram tables (`engram/*.gguf_file`). Unsloth
+    ships the same table as one shard of each split quant, byte for byte, so a
+    size match identifies that shard without reading any GGUF headers."""
+    return {
+        s.size
+        for s in siblings
+        if s.size and s.rfilename.startswith("engram/") and s.rfilename.endswith(".gguf_file")
+    }
 
 
 @dataclass
@@ -293,6 +305,7 @@ def get_model_detail(repo_id: str) -> ModelDetail:
         sampler_recommendations = parse_sampler_params_from_readme(readme) or None
 
     files = []
+    engram_sizes = _engram_sizes(info.siblings or [])
     for sibling in info.siblings or []:
         category = _categorize_file(sibling.rfilename)
         if category is not None:
@@ -302,6 +315,7 @@ def get_model_detail(repo_id: str) -> ModelDetail:
                     size=sibling.size or 0,
                     category=category,
                     is_xet=sibling.rfilename in xet_files,
+                    is_engram=category == "gguf" and sibling.size in engram_sizes,
                 )
             )
 
@@ -335,6 +349,7 @@ def list_gguf_files(repo_id: str) -> list[ModelFile]:
         raise UpstreamError(f"failed to reach Hugging Face: {exc}") from exc
 
     files = []
+    engram_sizes = _engram_sizes(info.siblings or [])
     for sibling in info.siblings or []:
         category = _categorize_file(sibling.rfilename)
         if category is not None:
@@ -343,6 +358,7 @@ def list_gguf_files(repo_id: str) -> list[ModelFile]:
                     name=sibling.rfilename,
                     size=sibling.size or 0,
                     category=category,
+                    is_engram=category == "gguf" and sibling.size in engram_sizes,
                 )
             )
     return files

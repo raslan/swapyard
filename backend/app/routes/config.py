@@ -128,6 +128,7 @@ async def post_config_model(body: CreateModelEntryRequest) -> Response:
         reasoning_budget=body.reasoning_budget,
         reasoning_budget_message=body.reasoning_budget_message,
         mmproj_filename=body.mmproj_filename,
+        engram=body.engram,
     )
 
     try:

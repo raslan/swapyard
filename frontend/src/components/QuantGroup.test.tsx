@@ -20,7 +20,7 @@ describe("QuantGroup", () => {
 
     screen.getByRole("button", { name: /download/i }).click();
 
-    expect(onDownload).toHaveBeenCalledWith(files[0]);
+    expect(onDownload).toHaveBeenCalledWith([files[0]]);
   });
 
   it("shows Fits your GPU on every file when fits is true", () => {

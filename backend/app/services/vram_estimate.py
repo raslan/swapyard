@@ -34,7 +34,8 @@ def compute_vram_estimate(repo_id: str) -> list[QuantEstimate]:
         QuantEstimate(
             quant=quant,
             files=[f.name for f in quant_files],
-            weight_bytes=sum(f.size for f in quant_files),
+            # an engram table is read from RAM/SSD on demand, not held in VRAM
+            weight_bytes=sum(f.size for f in quant_files if not f.is_engram),
         )
         for quant, quant_files in groups.items()
     ]

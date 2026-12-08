@@ -80,7 +80,8 @@ export function ManagedFilesDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this file?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes <span className="font-mono">{pendingDelete}</span> from disk.
+              This permanently removes <span className="font-mono">{pendingDelete}</span> from disk,
+              along with any other parts if it is a split model.
               The model's other downloaded files are left untouched.
             </AlertDialogDescription>
           </AlertDialogHeader>

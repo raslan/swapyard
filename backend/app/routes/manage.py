@@ -38,7 +38,7 @@ async def get_managed_models(sort: str = "size") -> list[ManagedModelResponse]:
 # so {repo_id:path} greedily matches everything, including a trailing "/files/x.gguf";
 # if that route were declared first it would shadow this one and no request would ever
 # reach here. Order-of-registration is how Starlette resolves the overlap.
-@router.delete("/models/{repo_id:path}/files/{filename}", status_code=204)
+@router.delete("/models/{repo_id:path}/files/{filename:path}", status_code=204)
 async def remove_managed_model_file(repo_id: str, filename: str) -> Response:
     delete_managed_model_file(repo_id, filename, cache_dir=CACHE_DIR)
     return Response(status_code=204)

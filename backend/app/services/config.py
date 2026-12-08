@@ -15,6 +15,8 @@ from jsonschema import Draft7Validator
 from ruamel.yaml import YAML
 from ruamel.yaml.scalarstring import LiteralScalarString
 
+from app.services.vram_estimate import shard_group_key
+
 
 def hash_content(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
@@ -235,8 +237,13 @@ def _resolve_hf_file(quant: str, gguf_files: list[str]) -> str | None:
         return f"{quant}.gguf"
     # llama.cpp's own fuzzy rule: the tag followed by `.` or `-`, case-insensitive.
     pattern = re.compile(re.escape(quant) + r"[.-]", re.IGNORECASE)
-    matches = [f for f in gguf_files if pattern.search(f)]
-    return matches[0] if len(matches) == 1 else None
+    matches = sorted(f for f in gguf_files if pattern.search(f))
+    # the parts of one split GGUF are one model: llama.cpp takes the first part
+    # and fetches the rest
+    if len({shard_group_key(f) for f in matches}) != 1:
+        return None
+    first = matches[0]
+    return None if re.search(r"-(?!00001)\d{5}-of-\d{5}\.gguf$", first) else first
 
 
 def _normalize_cmd(

@@ -4,6 +4,7 @@ from huggingface_hub import scan_cache_dir
 from huggingface_hub.errors import CacheNotFound
 
 from app.errors import NotFoundError
+from app.services.vram_estimate import shard_group_key
 
 
 @dataclass
@@ -17,15 +18,22 @@ class ManagedModel:
     file_sizes: dict[str, int]
 
 
+def _repo_path(revision, file) -> str:  # noqa: ANN001 - cache info types have no public alias
+    """The file's path within the repo, e.g. `Q4/model.gguf`. CachedFileInfo.file_name
+    is only the basename, which loses the folder `--hf-file` and the Hub need."""
+    return file.file_path.relative_to(revision.snapshot_path).as_posix()
+
+
 def _cached_gguf_sizes(repo) -> dict[str, int]:  # noqa: ANN001 - CachedRepoInfo has no public type alias
-    """Map each cached `.gguf` file name to its on-disk size. Deduped by name
+    """Map each cached `.gguf` repo path to its on-disk size. Deduped by path
     (a file can appear in several revisions sharing one blob); the largest seen
     size wins, which matches what the badge/dialog should report."""
     sizes: dict[str, int] = {}
     for revision in repo.revisions:
         for file in revision.files:
             if file.file_name.endswith(".gguf"):
-                sizes[file.file_name] = max(sizes.get(file.file_name, 0), file.size_on_disk)
+                path = _repo_path(revision, file)
+                sizes[path] = max(sizes.get(path, 0), file.size_on_disk)
     return sizes
 
 
@@ -97,7 +105,7 @@ def delete_managed_model(repo_id: str, cache_dir: str | None = None) -> None:
 
 def delete_managed_model_file(repo_id: str, filename: str, cache_dir: str | None = None) -> None:
     """Delete a single downloaded file (e.g. one GGUF quant) from a repo's cache,
-    leaving its other files untouched - unlike delete_managed_model, which removes
+    taking every part of a split GGUF with it, and leaving other files untouched - unlike delete_managed_model, which removes
     the whole repo. huggingface_hub's cache API only deletes whole revisions
     (CachedRevisionInfo.delete_revisions()); multiple quant files normally share one
     revision/commit, so that API can't isolate a single file. This removes the
@@ -115,20 +123,18 @@ def delete_managed_model_file(repo_id: str, filename: str, cache_dir: str | None
     if repo is None:
         raise NotFoundError(f"model '{repo_id}' not found in cache")
 
-    matching = [f for revision in repo.revisions for f in revision.files if f.file_name == filename]
-    if not matching:
+    files = [(_repo_path(rev, f), f) for rev in repo.revisions for f in rev.files]
+    if not any(path == filename for path, _ in files):
         raise NotFoundError(f"file '{filename}' not found in '{repo_id}'")
 
-    remaining_files = {
-        f.file_name for revision in repo.revisions for f in revision.files if f.file_name != filename
-    }
-    remaining_blobs = {
-        f.blob_path for revision in repo.revisions for f in revision.files if f.file_name != filename
-    }
+    group = shard_group_key(filename)
+    matching = [f for path, f in files if shard_group_key(path) == group]
+    remaining = [f for path, f in files if shard_group_key(path) != group]
+    remaining_blobs = {f.blob_path for f in remaining}
     for f in matching:
         f.file_path.unlink(missing_ok=True)
         if f.blob_path not in remaining_blobs:
             f.blob_path.unlink(missing_ok=True)
 
-    if not remaining_files:
+    if not remaining:
         delete_managed_model(repo_id, cache_dir=cache_dir)

@@ -10,6 +10,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 _ALLOWED_VALUES_RE = re.compile(r"allowed values:\s*([^(]+)")
 
 _DEFAULT_CACHE_TYPE = "q8_0"
+_ENGRAM_DEFAULT_CONTEXT = 65536
 
 
 def parse_allowed_values(description: str) -> list[str]:
@@ -60,6 +61,7 @@ def build_minimal_entry(
     reasoning_budget: int | None = None,
     reasoning_budget_message: str | None = None,
     mmproj_filename: str | None = None,
+    engram: bool = False,
 ) -> dict:
     """Minimal safe-default config entry: no -ngl, no -c. Explicitly passes
     --fit so llama-server computes safe offload/context sizing live, against
@@ -129,7 +131,11 @@ def build_minimal_entry(
     one mmproj can silently load a projector the user never chose. Setting
     `--mmproj-url` also disables that heuristic. `--mmproj` (no `-url`) is
     deliberately not used: it takes a local filesystem path, which is
-    meaningless when llama-server runs on a different host than Swapyard."""
+    meaningless when llama-server runs on a different host than Swapyard.
+
+    `engram` models keep their n-gram table off the GPU with `-ot`. llama.cpp's
+    --fit aborts when `-ot` is set, so these get `--fit off`, full offload, and
+    an explicit context (otherwise the model's full trained context is used)."""
     if reasoning is not None and reasoning not in _VALID_REASONING:
         raise ValueError(f"reasoning must be one of {_VALID_REASONING}, got {reasoning!r}")
 
@@ -137,12 +143,20 @@ def build_minimal_entry(
     cmd_lines = [
         "llama-server",
         "--port ${PORT}",
-        "--fit on",
+        "--fit off" if engram else "--fit on",
         "--jinja",
         "--flash-attn on",
         f"--cache-type-k {resolved_cache_type}",
         f"--cache-type-v {resolved_cache_type}",
     ]
+    if engram:
+        context_size = context_size or _ENGRAM_DEFAULT_CONTEXT
+        cmd_lines += [
+            "-ngl 99",
+            "--load-mode mmap",
+            "--lazy-mode on",
+            "-ot per_layer_token_embd=CPU",
+        ]
     if context_size is not None:
         cmd_lines.append(f"--ctx-size {context_size}")
     for key, flag in _SAMPLER_FLAGS.items():

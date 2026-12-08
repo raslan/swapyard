@@ -15,9 +15,11 @@ export function FileRow({
   status = "none",
   fits = false,
   recommended = false,
+  parts = 1,
   onDownload,
 }: {
   file: ModelFile;
+  parts?: number;
   status?: "none" | "downloading" | "downloaded";
   fits?: boolean;
   recommended?: boolean;
@@ -37,6 +39,7 @@ export function FileRow({
           </p>
           <p className="text-xs text-text-muted font-mono flex items-center gap-1">
             {formatSize(file.size)} · {file.category.toUpperCase()}
+            {parts > 1 && ` · ${parts} parts`}
             {file.isXet && (
               <span
                 className="inline-flex items-center gap-0.5 text-info"

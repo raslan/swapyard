@@ -74,7 +74,13 @@ export async function getModelDetail(repoId: string): Promise<ModelDetail> {
     downloads: number;
     likes: number;
     readme: string;
-    files: { name: string; size: number; category: "gguf" | "mmproj" | "other"; is_xet: boolean }[];
+    files: {
+      name: string;
+      size: number;
+      category: "gguf" | "mmproj" | "other";
+      is_xet: boolean;
+      is_engram: boolean;
+    }[];
     context_length: number | null;
     recommended_sampler_params: { label: string; params: Record<string, number> }[] | null;
   }>(`/api/browse/models/${repoId}`);
@@ -89,6 +95,7 @@ export async function getModelDetail(repoId: string): Promise<ModelDetail> {
       size: f.size,
       category: f.category,
       isXet: f.is_xet,
+      isEngram: f.is_engram,
     })),
     contextLength: raw.context_length,
     recommendedSamplerParams: raw.recommended_sampler_params,
@@ -314,6 +321,7 @@ export async function createConfigEntry(
     reasoningBudget?: number;
     reasoningBudgetMessage?: string;
     mmprojFilename?: string;
+    engram?: boolean;
   },
 ): Promise<ApplyConfigResult> {
   const resp = await fetch("/api/config/models", {
@@ -333,6 +341,7 @@ export async function createConfigEntry(
       reasoning_budget: options?.reasoningBudget ?? null,
       reasoning_budget_message: options?.reasoningBudgetMessage ?? null,
       mmproj_filename: options?.mmprojFilename ?? null,
+      engram: options?.engram || undefined,
     }),
   });
 

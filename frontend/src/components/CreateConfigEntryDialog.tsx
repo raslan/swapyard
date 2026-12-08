@@ -27,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { createConfigEntry, getConfigFlags, getModelDetail } from "@/lib/api";
 import { parseAllowedValues } from "@/lib/cmdFlagProvider";
 import { formatQuantLabel } from "@/lib/format";
+import { groupShards, shardKey } from "@/lib/shards";
 import type { LlamaServerFlag } from "@/types/config";
 import type { ManagedModel } from "@/types/model";
 
@@ -118,6 +119,10 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
   // mmproj files are sorted; pin the first so llama-server loads exactly the
   // projector that was downloaded, not whatever find_best_mmproj guesses.
   const mmprojToPin = model.mmprojFiles[0] ?? undefined;
+  // One choice per model: a split GGUF is loaded by naming its first part.
+  const quants = groupShards(model.ggufFiles).map((parts) => parts[0]);
+  const [engramFiles, setEngramFiles] = useState<string[]>([]);
+  const isEngram = engramFiles.some((f) => shardKey(f) === shardKey(selectedFile));
 
   const [flags, setFlags] = useState<LlamaServerFlag[]>([]);
   const [maxContext, setMaxContext] = useState<number | null>(null);
@@ -155,7 +160,8 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
     setOpen(next);
     if (next) {
       setModelId(model.repoId.split("/").pop() ?? model.repoId);
-      setSelectedFile(model.ggufFiles[0] ?? "");
+      setSelectedFile(quants[0] ?? "");
+      setEngramFiles([]);
       setCreateError(null);
       setUseContextOverride(false);
       setCacheType(DEFAULT_CACHE_TYPE);
@@ -176,6 +182,7 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
           setMaxContext(detail.contextLength);
           setContextSize(detail.contextLength ?? FALLBACK_MAX_CONTEXT);
           setRecommendedOptions(detail.recommendedSamplerParams);
+          setEngramFiles(detail.files.filter((f) => f.isEngram).map((f) => f.name));
         })
         .catch(() => {
           setMaxContext(null);
@@ -224,6 +231,7 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
         reasoningBudget: reasoningBudget !== "" ? Number(reasoningBudget) : undefined,
         reasoningBudgetMessage: reasoningBudget !== "" ? reasoningBudgetMessage : undefined,
         mmprojFilename: mmprojToPin,
+        engram: isEngram || undefined,
       });
       if (result.status === "ok") toast.success("Config entry created and verified healthy.");
       else if (result.status === "unverified")
@@ -277,7 +285,14 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
                 onChange={(e) => setModelId(e.target.value)}
               />
             </div>
-            {model.ggufFiles.length > 1 && (
+            {isEngram && (
+              <p className="text-xs text-text-muted">
+                This model has an engram table, which will be kept in system RAM. <span className="font-mono">--fit</span>{" "}
+                can't size it, so the entry offloads all layers and uses a context of 65,536 unless
+                you set one below.
+              </p>
+            )}
+            {quants.length > 1 && (
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">GGUF file</label>
                 <Select value={selectedFile} onValueChange={setSelectedFile}>
@@ -285,7 +300,7 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {model.ggufFiles.map((file) => (
+                    {quants.map((file) => (
                       <SelectItem key={file} value={file}>
                         {formatQuantLabel(file)}
                       </SelectItem>
@@ -546,7 +561,7 @@ export function CreateConfigEntryDialog({ model }: { model: ManagedModel }) {
         {createError && <p className="text-sm text-danger">{createError}</p>}
 
         <DialogFooter>
-          <Button onClick={handleCreate} disabled={creating || !modelId.trim() || !selectedFile}>
+          <Button onClick={handleCreate} disabled={creating || detailLoading || !modelId.trim() || !selectedFile}>
             Create
           </Button>
         </DialogFooter>
